@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>L1 Majadahonda · Bus real con voz y GPS</title>
+  <style>
+    :root {
+      --bg:#0b1220;
+      --panel:#111a2e;
+      --panel2:#0f1727;
+      --text:#eef4ff;
+      --muted:#9fb1d1;
+      --accent:#7dd3fc;
+      --accent2:#8b5cf6;
+      --good:#34d399;
+      --warn:#fbbf24;
+      --bad:#fb7185;
+      --line:#223150;
+      --current:#60a5fa;
+      --next:#f59e0b;
+      --passed:#334155;
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 20% 10%, #13203b, var(--bg));
+      color:var(--text);
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
+    .topbar {
+      display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;
+      margin-bottom: 14px;
+    }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .badge {
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color:#08101f;
+      font-weight:800;
+      padding:10px 14px;
+      border-radius:16px;
+      box-shadow: 0 10px 28px rgba(0,0,0,.25);
+    }
+    h1 { margin:0; font-size: clamp(1.25rem, 2vw, 2rem); }
+    .sub { color:var(--muted); font-size:.95rem; margin-top:4px; }
+    .grid {
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 14px;
+    }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border: 1px solid rgba(148,163,184,.18);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 18px 50px rgba(0,0,0,.25);
+      backdrop-filter: blur(8px);
+    }
+    .controls {
+      display:grid;
+      gap: 12px;
+      grid-template-columns: repeat(4, minmax(0,1fr));
+      margin-bottom: 14px;
+    }
+    @media (max-width: 840px) {
+      .controls { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    }
+    .control {
+      background: rgba(15,23,42,.8);
+      border:1px solid rgba(148,163,184,.16);
+      border-radius: 18px;
+      padding: 12px;
+    }
+    .control label {
+      display:block;
+      color:var(--muted);
+      font-size:.8rem;
+      margin-bottom: 8px;
+    }
+    input, button { font: inherit; }
+    input[type="number"] {
+      width:100%;
+      background:#0b1324;
+      color:var(--text);
+      border:1px solid rgba(148,163,184,.18);
+      border-radius:12px;
+      padding: 10px 12px;
+      outline:none;
+    }
+    button {
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color:#07111f;
+      border:none;
+      border-radius:14px;
+      padding: 12px 14px;
+      font-weight:800;
+      cursor:pointer;
+      width:100%;
+    }
+    button.secondary {
+      background:#18243a;
+      color:var(--text);
+      border:1px solid rgba(148,163,184,.18);
+    }
+    button:disabled { opacity:.55; cursor:not-allowed; }
+    .status {
+      display:grid;
+      grid-template-columns: repeat(4, minmax(0,1fr));
+      gap: 12px;
+      margin-bottom:14px;
+    }
+    @media (max-width: 840px) {
+      .status { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    }
+    .stat {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(15,23,42,.78);
+      border:1px solid rgba(148,163,184,.15);
+    }
+    .stat .k { color:var(--muted); font-size:.82rem; margin-bottom:6px; }
+    .stat .v { font-size:1.1rem; font-weight:800; line-height:1.25; }
+    .bigNext { font-size: clamp(1.1rem, 2vw, 1.5rem); font-weight:900; color: #dbeafe; }
+    .map { min-height: 520px; position: relative; overflow:hidden; }
+    #svgMap {
+      width:100%;
+      height: 520px;
+      display:block;
+      background: linear-gradient(180deg, rgba(8,15,28,.9), rgba(9,18,33,.98));
+      border-radius: 18px;
+    }
+    .legend {
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top: 12px;
+      color:var(--muted);
+      font-size:.9rem;
+    }
+    .pill {
+      display:inline-flex;
+      align-items:center;
+      gap:7px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(148,163,184,.12);
+    }
+    .dot {
+      width:10px; height:10px; border-radius:50%;
+      display:inline-block;
+    }
+    .list {
+      max-height: 760px;
+      overflow:auto;
+      padding-right: 6px;
+    }
+    .stop {
+      display:grid;
+      grid-template-columns: 26px 1fr auto;
+      gap: 10px;
+      align-items:center;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      border-radius: 16px;
+      background: rgba(15,23,42,.72);
+      border:1px solid rgba(148,163,184,.14);
+    }
+    .stop.current {
+      background: rgba(37,99,235,.18);
+      border-color: rgba(96,165,250,.35);
+    }
+    .stop.next {
+      background: rgba(245,158,11,.16);
+      border-color: rgba(245,158,11,.35);
+    }
+    .stop.passed {
+      opacity:.55;
+      background: rgba(15,23,42,.45);
+    }
+    .num {
+      width:26px; height:26px; border-radius:999px; display:flex; align-items:center; justify-content:center;
+      font-size:.8rem; font-weight:800; background:#1f2b44;
+    }
+    .stop.current .num { background: var(--current); color:#08101f; }
+    .stop.next .num { background: var(--next); color:#08101f; }
+    .stopname { font-weight:700; }
+    .coords { color:var(--muted); font-size:.82rem; }
+    .footer-note {
+      color:var(--muted);
+      font-size:.88rem;
+      margin-top: 10px;
+      line-height:1.45;
+    }
+    .tiny { font-size:.82rem; color:var(--muted); }
+    .warn { color: #fbbf24; }
+    .good { color: #34d399; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <div class="badge">L1</div>
+        <div>
+          <h1>Circular de Majadahonda · Hospital ↔ Estación</h1>
+          <div class="sub">GPS en tiempo real, aviso de próxima parada y voz automática</div>
+        </div>
+      </div>
+      <div class="tiny">Ruta cargada con 47 paradas</div>
+    </div>
+
+    <div class="controls">
+      <div class="control">
+        <label>Acción</label>
+        <button id="startBtn">Iniciar GPS y voz</button>
+      </div>
+      <div class="control">
+        <label>Distancia para avisar</label>
+        <input id="alertDistance" type="number" min="10" max="300" step="5" value="50" />
+      </div>
+      <div class="control">
+        <label>Distancia de llegada</label>
+        <input id="arrivalDistance" type="number" min="3" max="50" step="1" value="10" />
+      </div>
+      <div class="control">
+        <label>Voz</label>
+        <button id="testVoiceBtn" class="secondary">Probar voz</button>
+      </div>
+    </div>
+
+    <div class="status">
+      <div class="stat"><div class="k">Estado</div><div class="v" id="stateText">Detenido</div></div>
+      <div class="stat"><div class="k">Ubicación</div><div class="v" id="gpsText">Sin permiso</div></div>
+      <div class="stat"><div class="k">Siguiente parada</div><div class="v bigNext" id="nextStopText">—</div></div>
+      <div class="stat"><div class="k">Distancia</div><div class="v" id="distText">—</div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card map">
+        <svg id="svgMap" viewBox="0 0 1000 520" preserveAspectRatio="none" aria-label="Mapa esquemático de la ruta"></svg>
+        <div class="legend">
+          <span class="pill"><span class="dot" style="background: var(--current)"></span> parada actual</span>
+          <span class="pill"><span class="dot" style="background: var(--next)"></span> siguiente parada</span>
+          <span class="pill"><span class="dot" style="background: var(--good)"></span> pasado</span>
+        </div>
+        <div class="footer-note">
+          La detección funciona con el GPS del navegador. Para que anuncie correctamente, abre este HTML en un móvil y acepta el permiso de ubicación.
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:10px;">
+          <div>
+            <div style="font-weight:800;font-size:1.05rem;">Paradas</div>
+            <div class="tiny">Se marca la actual, la siguiente y las ya pasadas</div>
+          </div>
+          <div class="tiny"><span class="good">●</span> pasada · <span class="warn">●</span> próxima</div>
+        </div>
+        <div id="stopsList" class="list"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const route = [{"name": "J.RODRIGO-HOSPITAL PUERTA DE HIERRO", "lat": 40.4488334655762, "lon": -3.87510752677917}, {"name": "MANUEL FALLA-URG.HOSPITAL PTA.DE HIERRO", "lat": 40.4516058224865, "lon": -3.87429825570177}, {"name": "MORERAS-C.C.CENTRO OESTE", "lat": 40.454361, "lon": -3.868532}, {"name": "LIMONERO-CIRUELA", "lat": 40.4567630775963, "lon": -3.87254887406512}, {"name": "GOLETA-BARCO", "lat": 40.457588, "lon": -3.877855}, {"name": "FRAGATA-BAJEL", "lat": 40.459143, "lon": -3.875858}, {"name": "FRAGATA-GALERA", "lat": 40.460583, "lon": -3.877222}, {"name": "FRAGATA-BERGANTÍN", "lat": 40.461846, "lon": -3.878276}, {"name": "FRAGATA-BERGANTÍN", "lat": 40.4620882109086, "lon": -3.87837357295229}, {"name": "FRAGATA-GALERA", "lat": 40.460764, "lon": -3.877224}, {"name": "FRAGATA-BARCO", "lat": 40.457453, "lon": -3.877759}, {"name": "CTRA.BOADILLA-PUERTA SIERRA III", "lat": 40.4633692107356, "lon": -3.86980358295133}, {"name": "CTRA.POZUELO-FRANCISCO UMBRAL", "lat": 40.4672574399035, "lon": -3.87027838633219}, {"name": "NEPTUNO-ALCALDE AURELIO TALLÓN", "lat": 40.467898, "lon": -3.873731}, {"name": "SANTO TOMÁS-PZA.LEALTAD", "lat": 40.468721, "lon": -3.875688}, {"name": "SANTO TOMÁS-GRANADILLA", "lat": 40.469637, "lon": -3.878401}, {"name": "AV.DOCTOR MARAÑÓN-CHARAIMA", "lat": 40.4734617280687, "lon": -3.88016150668952}, {"name": "AV.DOCTOR MARAÑÓN-AV.GUADARRAMA", "lat": 40.4739349361173, "lon": -3.88190180568158}, {"name": "AV.GUADARRAMA-VIRGEN DEL ROSARIO", "lat": 40.475373, "lon": -3.882334}, {"name": "AV.GUADARRAMA-INSTITUTO", "lat": 40.478775, "lon": -3.879287}, {"name": "AV.GUADARRAMA-URB.MONTE LUXOR", "lat": 40.47998, "lon": -3.877156}, {"name": "AV.GUADARRAMA-CENTRO DE ESPECIALIDADES", "lat": 40.480592, "lon": -3.873601}, {"name": "AV.GUADARRAMA-AV.REYES CATÓLICOS", "lat": 40.479949, "lon": -3.87056}, {"name": "AV.ESPAÑA-AV.REYES CATÓLICOS", "lat": 40.4791983457906, "lon": -3.86971291794902}, {"name": "AV.ESPAÑA-CENTRO DE SALUD", "lat": 40.4770530848052, "lon": -3.86867066658465}, {"name": "AV.ESPAÑA-COLOMBIA", "lat": 40.4744322245113, "lon": -3.86857790335104}, {"name": "DOCTOR CALERO-FUNDADORES", "lat": 40.473867, "lon": -3.867061}, {"name": "CTRA.PLANTÍO-CERRO DEL AIRE", "lat": 40.474405, "lon": -3.862573}, {"name": "CTRA.PLANTÍO-NOVOTIENDAS", "lat": 40.474799, "lon": -3.859228}, {"name": "CTRA.PLANTÍO-LOS SAUCES", "lat": 40.475214, "lon": -3.853087}, {"name": "NORIAS-EST.MAJADAHONDA", "lat": 40.4745409093502, "lon": -3.84787583278218}, {"name": "NORIAS-PARQUE", "lat": 40.471115, "lon": -3.850735}, {"name": "NORIAS-INSTITUTO", "lat": 40.470482, "lon": -3.855929}, {"name": "NORIAS-PINOS", "lat": 40.470735, "lon": -3.859447}, {"name": "AV.CLAVELES-NORIAS", "lat": 40.470456, "lon": -3.864268}, {"name": "AV.CLAVELES-LOS OLMOS", "lat": 40.46865, "lon": -3.865956}, {"name": "AV.ESPAÑA-EL ZOCO", "lat": 40.4665683319198, "lon": -3.86727344688043}, {"name": "CTRA.POZUELO-INS.NACIONAL DE SANIDAD", "lat": 40.459111, "lon": -3.86338}, {"name": "CTRA.POZUELO-CIUDAD DEPORTIVA", "lat": 40.457285, "lon": -3.861859}, {"name": "ÍTACA-HOMERO", "lat": 40.45507, "lon": -3.855603}, {"name": "CTRA.POZUELO-URB.PINAR PLANTÍO", "lat": 40.454985, "lon": -3.858621}, {"name": "CTRA.POZUELO-RESIDENCIA", "lat": 40.4531813708634, "lon": -3.85759604945471}, {"name": "SARASATE-CTRA.POZUELO", "lat": 40.4513545005995, "lon": -3.85733696729996}, {"name": "SARASATE-JOAQUÍN TURINA", "lat": 40.4481018048783, "lon": -3.85983095834677}, {"name": "JOAQUÍN TURINA-CENTRO DE SALUD", "lat": 40.4484045041989, "lon": -3.86393852817635}, {"name": "MANUEL DE FALLA-RUPERTO CHAPÍ", "lat": 40.4501332095566, "lon": -3.86887817117884}, {"name": "RUPERTO CHAPÍ-JOAQUIN RODRIGO", "lat": 40.4488580337486, "lon": -3.86953391122009}];
+
+const els = {
+  startBtn: document.getElementById('startBtn'),
+  testVoiceBtn: document.getElementById('testVoiceBtn'),
+  stateText: document.getElementById('stateText'),
+  gpsText: document.getElementById('gpsText'),
+  nextStopText: document.getElementById('nextStopText'),
+  distText: document.getElementById('distText'),
+  stopsList: document.getElementById('stopsList'),
+  svgMap: document.getElementById('svgMap'),
+  alertDistance: document.getElementById('alertDistance'),
+  arrivalDistance: document.getElementById('arrivalDistance'),
+};
+
+let watchId = null;
+let started = false;
+let currentIndex = 0; // next stop to announce
+let initialized = false;
+let announcedTargetIndex = null;
+let spokenSequenceForIndex = null;
+let pendingSequenceTimer = null;
+let lastSpeakAt = 0;
+let currentPos = null;
+let passed = new Set();
+
+function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function speak(text, force=false) {
+  const now = Date.now();
+  if (!force && now - lastSpeakAt < 1400) return;
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'es-ES';
+    u.rate = 0.95;
+    u.pitch = 1;
+    const voices = window.speechSynthesis.getVoices();
+    const preferred = voices.find(v => /es(-|_)?ES/i.test(v.lang)) || voices.find(v => /^es/i.test(v.lang));
+    if (preferred) u.voice = preferred;
+    window.speechSynthesis.speak(u);
+  }
+  lastSpeakAt = now;
+}
+
+function speakDestinationSequence() {
+  speak('L1.', true);
+  setTimeout(() => {
+    speak('Destino:', true);
+  }, 2200);
+  setTimeout(() => {
+    speak('Circular de Majadahonda Hospital a Hospital por Estación', true);
+  }, 4400);
+}
+
+function clearPendingSequence() {
+  if (pendingSequenceTimer) {
+    clearTimeout(pendingSequenceTimer);
+    pendingSequenceTimer = null;
+  }
+}
+
+function nextIndex(idx) {
+  return (idx + 1) % route.length;
+}
+
+function renderStops() {
+  els.stopsList.innerHTML = '';
+  route.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.className = 'stop' + (passed.has(i) ? ' passed' : '') + (i === currentIndex ? ' current' : '') + (i === nextIndex(currentIndex) ? ' next' : '');
+    const num = document.createElement('div');
+    num.className = 'num';
+    num.textContent = i + 1;
+    const middle = document.createElement('div');
+    middle.innerHTML = `<div class="stopname">${s.name}</div><div class="coords">${s.lat.toFixed(6)}, ${s.lon.toFixed(6)}</div>`;
+    const right = document.createElement('div');
+    right.className = 'tiny';
+    right.textContent = passed.has(i) ? 'pasada' : (i === currentIndex ? 'actual' : (i === nextIndex(currentIndex) ? 'próxima' : ''));
+    div.appendChild(num);
+    div.appendChild(middle);
+    div.appendChild(right);
+    els.stopsList.appendChild(div);
+  });
+}
+
+function projectBounds() {
+  const lats = route.map(s => s.lat);
+  const lons = route.map(s => s.lon);
+  const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+  const minLon = Math.min(...lons), maxLon = Math.max(...lons);
+  return { minLat, maxLat, minLon, maxLon };
+}
+
+function project(lat, lon, b) {
+  const pad = 40;
+  const w = 1000 - pad*2;
+  const h = 520 - pad*2;
+  const x = pad + ((lon - b.minLon) / (b.maxLon - b.minLon || 1)) * w;
+  const y = pad + (1 - ((lat - b.minLat) / (b.maxLat - b.minLat || 1))) * h;
+  return { x, y };
+}
+
+function drawMap() {
+  const b = projectBounds();
+  const svg = els.svgMap;
+  svg.innerHTML = '';
+  const pts = route.map(s => project(s.lat, s.lon, b));
+
+  for (let i = 0; i < 8; i++) {
+    const x = 40 + i * (920 / 7);
+    const v = document.createElementNS('http://www.w3.org/2000/svg','line');
+    v.setAttribute('x1', x); v.setAttribute('y1', 25); v.setAttribute('x2', x); v.setAttribute('y2', 495);
+    v.setAttribute('stroke', 'rgba(148,163,184,.08)');
+    svg.appendChild(v);
+  }
+  for (let i = 0; i < 5; i++) {
+    const y = 40 + i * (440 / 4);
+    const h = document.createElementNS('http://www.w3.org/2000/svg','line');
+    h.setAttribute('x1', 25); h.setAttribute('y1', y); h.setAttribute('x2', 975); h.setAttribute('y2', y);
+    h.setAttribute('stroke', 'rgba(148,163,184,.08)');
+    svg.appendChild(h);
+  }
+
+  const poly = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+  poly.setAttribute('fill', 'none');
+  poly.setAttribute('stroke', '#7dd3fc');
+  poly.setAttribute('stroke-width', '4');
+  poly.setAttribute('stroke-linecap', 'round');
+  poly.setAttribute('stroke-linejoin', 'round');
+  poly.setAttribute('opacity', '0.9');
+  poly.setAttribute('points', pts.map(p => `${p.x},${p.y}`).join(' '));
+  svg.appendChild(poly);
+
+  pts.forEach((p, i) => {
+    const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx', p.x);
+    circle.setAttribute('cy', p.y);
+    circle.setAttribute('r', i === currentIndex ? 8 : (i === nextIndex(currentIndex) ? 7 : 4));
+    circle.setAttribute('fill', passed.has(i) ? '#34d399' : (i === currentIndex ? '#60a5fa' : (i === nextIndex(currentIndex) ? '#f59e0b' : '#cbd5e1')));
+    circle.setAttribute('stroke', 'rgba(8,15,28,.9)');
+    circle.setAttribute('stroke-width', '2');
+    svg.appendChild(circle);
+
+    if (i % 3 === 0 || i === currentIndex || i === nextIndex(currentIndex)) {
+      const tx = document.createElementNS('http://www.w3.org/2000/svg','text');
+      tx.setAttribute('x', p.x + 8);
+      tx.setAttribute('y', p.y - 10);
+      tx.setAttribute('fill', i === currentIndex ? '#dbeafe' : '#cbd5e1');
+      tx.setAttribute('font-size', '11');
+      tx.setAttribute('font-weight', i === currentIndex ? '700' : '500');
+      tx.textContent = route[i].name;
+      svg.appendChild(tx);
+    }
+  });
+}
+
+function updateStatus() {
+  if (!currentPos) return;
+  const currentStop = route[currentIndex];
+  const nextStop = route[nextIndex(currentIndex)];
+  const d = haversine(currentPos.lat, currentPos.lon, currentStop.lat, currentStop.lon);
+  els.gpsText.textContent = `${currentPos.lat.toFixed(5)}, ${currentPos.lon.toFixed(5)}`;
+  els.nextStopText.textContent = nextStop.name;
+  els.distText.textContent = `${Math.round(d)} m`;
+  renderStops();
+  drawMap();
+}
+
+function findNearestStopIndex(lat, lon) {
+  let best = 0;
+  let bestD = Infinity;
+  route.forEach((s, i) => {
+    const d = haversine(lat, lon, s.lat, s.lon);
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  return { index: best, distance: bestD };
+}
+
+function announceForCurrentTarget(distance) {
+  const target = route[currentIndex];
+  const alertD = Number(els.alertDistance.value || 50);
+  if (distance <= alertD && announcedTargetIndex !== currentIndex) {
+    announcedTargetIndex = currentIndex;
+    clearPendingSequence();
+    speak(`Próxima parada: ${target.name}`, true);
+    pendingSequenceTimer = setTimeout(() => {
+      if (announcedTargetIndex === currentIndex) {
+        speakDestinationSequence();
+        spokenSequenceForIndex = currentIndex;
+      }
+    }, 10000);
+  }
+}
+
+function advanceToNextStop() {
+  passed.add(currentIndex);
+  clearPendingSequence();
+  currentIndex = nextIndex(currentIndex);
+  announcedTargetIndex = null;
+  spokenSequenceForIndex = null;
+}
+
+function onPosition(pos) {
+  const lat = pos.coords.latitude;
+  const lon = pos.coords.longitude;
+  currentPos = { lat, lon };
+  if (!initialized) {
+    const nearest = findNearestStopIndex(lat, lon);
+    currentIndex = nearest.index;
+    if (nearest.distance <= Number(els.arrivalDistance.value || 10)) {
+      passed.add(currentIndex);
+      currentIndex = nextIndex(currentIndex);
+    }
+    initialized = true;
+    els.stateText.textContent = 'En ruta';
+  }
+
+  const arrivalD = Number(els.arrivalDistance.value || 10);
+  const currentStop = route[currentIndex];
+  const d = haversine(lat, lon, currentStop.lat, currentStop.lon);
+
+  updateStatus();
+  announceForCurrentTarget(d);
+
+  if (d <= arrivalD) {
+    if (!passed.has(currentIndex)) {
+      speak(`Parada alcanzada: ${currentStop.name}`, true);
+    }
+    setTimeout(() => {
+      advanceToNextStop();
+      updateStatus();
+    }, 1200);
+  }
+}
+
+function startTracking() {
+  if (started) return;
+  started = true;
+  els.startBtn.disabled = true;
+  els.stateText.textContent = 'Pidiendo permiso...';
+  if (!('geolocation' in navigator)) {
+    els.stateText.textContent = 'Tu navegador no soporta GPS';
+    return;
+  }
+  window.speechSynthesis?.getVoices();
+  watchId = navigator.geolocation.watchPosition(onPosition, err => {
+    els.stateText.textContent = 'Error GPS: ' + err.message;
+    els.startBtn.disabled = false;
+    started = false;
+  }, {
+    enableHighAccuracy: true,
+    maximumAge: 1000,
+    timeout: 20000
+  });
+  els.stateText.textContent = 'Esperando primera posición...';
+}
+
+function testVoice() {
+  speak('Prueba de voz en la línea L1 de Majadahonda.', true);
+}
+
+els.startBtn.addEventListener('click', startTracking);
+els.testVoiceBtn.addEventListener('click', testVoice);
+window.speechSynthesis?.addEventListener?.('voiceschanged', () => {});
+
+drawMap();
+renderStops();
+els.nextStopText.textContent = route[1].name;
+els.stateText.textContent = 'Listo para iniciar';
+</script>
+</body>
+</html>
